@@ -153,10 +153,6 @@ def validate_categorical(col_name, min_category_size=2, min_sample_size=None):
     n_categories = len(value_counts)
     logger.debug(f"Categorical validation: '{col_name}' has {n_categories} unique categories")
 
-    if n_categories < 2:
-        logger.debug(f"Categorical validation failed: '{col_name}' has {n_categories} unique categories (minimum 2 required)")
-        return False, f"'{col_name}' needs at least 2 unique categories, found {n_categories}."
-
     undersized = value_counts[value_counts < min_category_size]
     if len(undersized) > 0:
         category_word = "category" if len(undersized) == 1 else "categories"
