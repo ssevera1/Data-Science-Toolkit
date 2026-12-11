@@ -163,7 +163,7 @@ def validate_categorical(col_name, min_category_size=2, min_sample_size=None):
     return True, None
 
 
-def validate_categorical_by_group(col_name, group_col, min_category_size=2):
+def validate_categorical_by_group(col_name, group_col, min_category_size=2, min_sample_size=None):
     """Validate categorical column has minimum sample size per category within each group."""
     df = get_df()
     empty_check = _check_df_not_empty(df)
@@ -172,6 +172,10 @@ def validate_categorical_by_group(col_name, group_col, min_category_size=2):
 
     clean = df[[col_name, group_col]].dropna()
     logger.debug(f"Categorical by group validation for '{col_name}' grouped by '{group_col}': {len(clean)} rows after dropna")
+
+    if min_sample_size is not None and len(clean) < min_sample_size:
+        logger.debug(f"Categorical by group validation failed: {len(clean)} rows (minimum {min_sample_size} required)")
+        return False, f"'{col_name}' and '{group_col}' need at least {min_sample_size} observations total, found {len(clean)}."
 
     if len(clean) < 2:
         logger.debug(f"Categorical by group validation failed: {len(clean)} rows (minimum 2 required)")
