@@ -153,6 +153,12 @@ def validate_categorical(col_name, min_category_size=2, min_sample_size=None):
     n_categories = len(value_counts)
     logger.debug(f"Categorical validation: '{col_name}' has {n_categories} unique categories")
 
+    # Validate minimum sample size after numeric coercion for contexts where col_name may contain non-numeric data
+    numeric_coerced = pd.to_numeric(clean, errors="coerce").dropna()
+    if min_sample_size is not None and len(numeric_coerced) < min_sample_size:
+        logger.debug(f"Categorical validation failed: '{col_name}' has {len(numeric_coerced)} numeric values after coercion (minimum {min_sample_size} required)")
+        return False, f"'{col_name}' has insufficient numeric data after coercion; found {len(numeric_coerced)} (minimum {min_sample_size} required)."
+
     undersized = value_counts[value_counts < min_category_size]
     if len(undersized) > 0:
         category_word = "category" if len(undersized) == 1 else "categories"
