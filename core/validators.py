@@ -198,6 +198,45 @@ def validate_categorical_by_group(col_name, group_col, min_category_size=2, min_
     return True, None
 
 
+def validate_chi_squared(col1, col2, min_expected_frequency=5):
+    """Validate two categorical columns for chi-squared test assumptions."""
+    df = get_df()
+    empty_check = _check_df_not_empty(df)
+    if empty_check:
+        return empty_check
+
+    clean = df[[col1, col2]].dropna()
+    logger.debug(f"Chi-squared validation for '{col1}' and '{col2}': {len(clean)} rows after dropna")
+
+    if len(clean) < 2:
+        logger.debug(f"Chi-squared validation failed: {len(clean)} rows (minimum 2 required)")
+        return False, f"Insufficient data in '{col1}' and '{col2}'."
+
+    contingency_table = pd.crosstab(clean[col1], clean[col2])
+    logger.debug(f"Chi-squared validation: contingency table shape {contingency_table.shape}")
+
+    if contingency_table.shape[0] < 2 or contingency_table.shape[1] < 2:
+        logger.debug(f"Chi-squared validation failed: contingency table has insufficient dimensions {contingency_table.shape}")
+        return False, f"'{col1}' and '{col2}' each need at least 2 categories."
+
+    total = contingency_table.sum().sum()
+    row_totals = contingency_table.sum(axis=1).to_numpy()
+    col_totals = contingency_table.sum(axis=0).to_numpy()
+    expected = np.outer(row_totals, col_totals) / total
+    n_low_expected = (expected < min_expected_frequency).sum()
+
+    if n_low_expected > 0:
+        pct_low = 100 * n_low_expected / expected.size
+        logger.debug(f"Chi-squared validation failed: {n_low_expected} cells ({pct_low:.1f}%) have expected frequency < {min_expected_frequency}")
+        return False, (
+            f"Chi-squared test requires expected frequency ≥ {min_expected_frequency} in each cell. "
+            f"{n_low_expected} cells ({pct_low:.1f}%) fall below this threshold. Consider collapsing categories."
+        )
+
+    logger.debug(f"Chi-squared validation passed: all cells have expected frequency ≥ {min_expected_frequency}")
+    return True, None
+
+
 def validate_survival_inputs(time_col, event_col):
     """Validate survival analysis time and event columns."""
     df = get_df()
