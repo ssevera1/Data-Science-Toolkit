@@ -220,7 +220,9 @@ def validate_chi_squared(col1, col2, min_expected_frequency=5):
         return False, f"'{col1}' and '{col2}' each need at least 2 categories."
 
     total = contingency_table.sum().sum()
-    expected = (contingency_table.sum(axis=0) * contingency_table.sum(axis=1)) / total
+    row_totals = contingency_table.sum(axis=1).to_numpy()
+    col_totals = contingency_table.sum(axis=0).to_numpy()
+    expected = np.outer(row_totals, col_totals) / total
     n_low_expected = (expected < min_expected_frequency).sum()
 
     if n_low_expected > 0:

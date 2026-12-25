@@ -7,6 +7,7 @@ import streamlit as st
 from core.validators import (
     validate_categorical,
     validate_categorical_by_group,
+    validate_chi_squared,
     validate_column_exists,
     validate_groups,
     validate_survival_inputs,
@@ -157,3 +158,36 @@ def test_validate_categorical_by_group_rejects_insufficient_rows():
     ok, msg = validate_categorical_by_group("cat", "grp")
     assert ok is False
     assert "Insufficient data" in msg
+
+
+def test_validate_chi_squared_rejects_low_expected_frequency_with_disjoint_labels():
+    # col1 and col2 categories are disjoint label sets ({x,y,z} vs {p,q}).
+    # A row/column-totals outer product correctly flags the sparse "z" row
+    # (expected frequency 1 < 5) in both cells; an index-aligned multiply
+    # (pandas aligns on the union of mismatched labels) instead produces
+    # all-NaN expected frequencies, which never compare below the
+    # threshold, so the bug silently reports "no issue" for every table
+    # like this.
+    set_df(
+        pd.DataFrame(
+            {
+                "col1": ["x"] * 25 + ["y"] * 25 + ["z"] * 1 + ["x"] * 25 + ["y"] * 25 + ["z"] * 1,
+                "col2": ["p"] * 51 + ["q"] * 51,
+            }
+        )
+    )
+    ok, msg = validate_chi_squared("col1", "col2")
+    assert ok is False
+    assert "expected frequency" in msg
+
+
+def test_validate_chi_squared_accepts_when_all_expected_frequencies_meet_minimum():
+    set_df(
+        pd.DataFrame(
+            {
+                "col1": ["x"] * 20 + ["y"] * 20,
+                "col2": (["p"] * 10 + ["q"] * 10) * 2,
+            }
+        )
+    )
+    assert validate_chi_squared("col1", "col2") == (True, None)
