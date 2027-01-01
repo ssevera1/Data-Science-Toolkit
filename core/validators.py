@@ -198,7 +198,7 @@ def validate_categorical_by_group(col_name, group_col, min_category_size=2, min_
     return True, None
 
 
-def validate_chi_squared(col1, col2, min_expected_frequency=5):
+def validate_chi_squared(col1, col2, min_expected_frequency=5, min_category_size=1):
     """Validate two categorical columns for chi-squared test assumptions."""
     df = get_df()
     empty_check = _check_df_not_empty(df)
@@ -218,6 +218,16 @@ def validate_chi_squared(col1, col2, min_expected_frequency=5):
     if contingency_table.shape[0] < 2 or contingency_table.shape[1] < 2:
         logger.debug(f"Chi-squared validation failed: contingency table has insufficient dimensions {contingency_table.shape}")
         return False, f"'{col1}' and '{col2}' each need at least 2 categories."
+
+    # Check minimum category size per cell
+    cell_counts = contingency_table.values.flatten()
+    undersized_cells = (cell_counts < min_category_size).sum()
+    if undersized_cells > 0:
+        logger.debug(f"Chi-squared validation failed: {undersized_cells} cells have fewer than {min_category_size} observations")
+        return False, (
+            f"Chi-squared test requires at least {min_category_size} observation(s) per cell. "
+            f"{undersized_cells} cells fall below this threshold. Consider collapsing categories."
+        )
 
     total = contingency_table.sum().sum()
     row_totals = contingency_table.sum(axis=1).to_numpy()
