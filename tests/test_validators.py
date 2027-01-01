@@ -191,3 +191,33 @@ def test_validate_chi_squared_accepts_when_all_expected_frequencies_meet_minimum
         )
     )
     assert validate_chi_squared("col1", "col2") == (True, None)
+
+
+def test_validate_chi_squared_accepts_zero_cell_with_adequate_expected_frequencies():
+    # Contingency table has an observed zero cell ("x"/"p") but every
+    # expected frequency is >= 5, so the default (opt-in-disabled)
+    # min_category_size must not reject it.
+    set_df(
+        pd.DataFrame(
+            {
+                "col1": ["x"] * 50 + ["y"] * 100,
+                "col2": ["q"] * 50 + ["p"] * 50 + ["q"] * 50,
+            }
+        )
+    )
+    assert validate_chi_squared("col1", "col2") == (True, None)
+
+
+def test_validate_chi_squared_rejects_undersized_cell_when_opted_in():
+    set_df(
+        pd.DataFrame(
+            {
+                "col1": ["x"] * 50 + ["y"] * 100,
+                "col2": ["q"] * 50 + ["p"] * 50 + ["q"] * 50,
+            }
+        )
+    )
+    ok, msg = validate_chi_squared("col1", "col2", min_category_size=1)
+    assert ok is False
+    assert "1 cell" in msg
+    assert "'x'" in msg and "'p'" in msg
